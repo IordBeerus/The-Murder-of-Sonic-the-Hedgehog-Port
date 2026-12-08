@@ -5,7 +5,7 @@
 
 <img src="capsule_616x353.jpg" width="600" alt="sonic">
 
-A browser (WebGL) port of *The Murder of Sonic the Hedgehog*. Ported by That Milkdud.
+A port of *The Murder of Sonic the Hedgehog*. Ported by That Milkdud.
 
 ## Play
 
