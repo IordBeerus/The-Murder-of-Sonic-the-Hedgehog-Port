@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en-us">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, height=device-height, initial-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#120c06">
+    <title>The Murder of Sonic The Hedgehog</title>
+    <link rel="icon" type="image/png" href="TemplateData/icon.png">
+    <link rel="shortcut icon" href="TemplateData/favicon.ico">
+    <link rel="apple-touch-icon" href="TemplateData/apple-touch-icon.png">
+    <link rel="stylesheet" href="TemplateData/style.css">
+  </head>
+  <body>
+    <div id="app">
+      <div id="stage">
+        <canvas id="unity-canvas" tabindex="-1"></canvas>
+        <div id="loading">
+          <img id="loading-icon" src="TemplateData/icon.png" alt="">
+          <div id="loading-track"><div id="loading-fill"></div></div>
+          <div id="loading-text">Loading&hellip;</div>
+        </div>
+      </div>
+      <button id="fullscreen-button" type="button" title="Fullscreen" aria-label="Fullscreen">
+        <svg class="icon-enter" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+        <svg class="icon-exit" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>
+      </button>
+      <div id="messages"></div>
+    </div>
+    <script>
+      var app = document.querySelector("#app");
+      var stage = document.querySelector("#stage");
+      var canvas = document.querySelector("#unity-canvas");
+      var loading = document.querySelector("#loading");
+      var loadingFill = document.querySelector("#loading-fill");
+      var loadingText = document.querySelector("#loading-text");
+      var fullscreenButton = document.querySelector("#fullscreen-button");
+      var messages = document.querySelector("#messages");
+
+      // The game is drawn at 16:9, so size the canvas to the biggest 16:9 box that
+      // fits the window. No letterbox bars inside the game, no scrollbars on the page.
+      var ASPECT = 16 / 9;
+      var BUTTON_STRIP = 64; // room under the game for the fullscreen button
+      function fitStage() {
+        var full = !!(document.fullscreenElement || document.webkitFullscreenElement);
+        var margin = full ? 0 : Math.round(Math.min(window.innerWidth, window.innerHeight) * 0.03);
+        var strip = full ? 0 : BUTTON_STRIP;
+        var w = Math.max(1, window.innerWidth - margin * 2);
+        var h = Math.max(1, window.innerHeight - margin * 2 - strip);
+        if (w / h > ASPECT) w = h * ASPECT; else h = w / ASPECT;
+        w = Math.floor(w); h = Math.floor(h);
+        stage.style.width = w + "px";
+        stage.style.height = h + "px";
+        // Centre the game plus the strip as one block, then put the button in the strip,
+        // lined up with the frame's right edge. In fullscreen the CSS corner position is used.
+        var top = Math.max(margin, Math.round((window.innerHeight - h - strip) / 2));
+        stage.style.marginTop = (full ? Math.round((window.innerHeight - h) / 2) : top) + "px";
+        if (full) {
+          fullscreenButton.style.left = "";
+          fullscreenButton.style.top = "";
+        } else {
+          var left = Math.round((window.innerWidth - w) / 2);
+          fullscreenButton.style.left = (left + w - 46) + "px";
+          fullscreenButton.style.top = (top + h + 14) + "px";
+        }
+      }
+      window.addEventListener("resize", fitStage);
+      fitStage();
+
+      function isFullscreen() {
+        return !!(document.fullscreenElement || document.webkitFullscreenElement);
+      }
+      function toggleFullscreen() {
+        if (isFullscreen()) {
+          (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+        } else {
+          var req = app.requestFullscreen || app.webkitRequestFullscreen;
+          if (req) req.call(app);
+        }
+      }
+      function onFullscreenChange() {
+        var full = isFullscreen();
+        document.body.classList.toggle("is-fullscreen", full);
+        fullscreenButton.title = full ? "Exit fullscreen" : "Fullscreen";
+        fullscreenButton.setAttribute("aria-label", fullscreenButton.title);
+        fitStage();
+        canvas.focus();
+      }
+      document.addEventListener("fullscreenchange", onFullscreenChange);
+      document.addEventListener("webkitfullscreenchange", onFullscreenChange);
+      fullscreenButton.addEventListener("click", function () {
+        toggleFullscreen();
+        fullscreenButton.blur();
+      });
+
+      // In fullscreen the button fades out after the mouse stops moving.
+      var idleTimer;
+      document.addEventListener("mousemove", function () {
+        document.body.classList.remove("is-idle");
+        clearTimeout(idleTimer);
+        idleTimer = setTimeout(function () { document.body.classList.add("is-idle"); }, 2500);
+      });
+
+      function showMessage(msg, type) {
+        var div = document.createElement("div");
+        div.className = "message " + (type || "info");
+        div.innerHTML = msg;
+        messages.appendChild(div);
+        if (type != "error") setTimeout(function () { messages.removeChild(div); }, 5000);
+      }
+
+      var buildUrl = "Build";
+      var loaderUrl = buildUrl + "/WebGL.loader.js";
+      var config = {
+        dataUrl: buildUrl + "/WebGL.data.unityweb",
+        frameworkUrl: buildUrl + "/WebGL.framework.js.unityweb",
+        codeUrl: buildUrl + "/WebGL.wasm.unityweb",
+        streamingAssetsUrl: "StreamingAssets",
+        companyName: "Sonic Social",
+        productName: "The Murder of Sonic The Hedgehog",
+        productVersion: "1.01",
+        showBanner: showMessage,
+      };
+
+      var script = document.createElement("script");
+      script.src = loaderUrl;
+      script.onload = function () {
+        createUnityInstance(canvas, config, function (progress) {
+          loadingFill.style.width = Math.round(100 * progress) + "%";
+          loadingText.textContent = progress < 0.9 ? "Loading… " + Math.round(100 * progress) + "%" : "Starting…";
+        }).then(function () {
+          loading.classList.add("done");
+          setTimeout(function () { loading.style.display = "none"; }, 600);
+          canvas.focus();
+        }).catch(function (message) {
+          showMessage(message, "error");
+        });
+      };
+      document.body.appendChild(script);
+    </script>
+  </body>
+</html>
